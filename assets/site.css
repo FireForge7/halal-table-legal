@@ -16,6 +16,9 @@
   --conf-bg: #E1EEF2; --conf-fg: #1B5E78; --conf-ring: rgba(27,94,120,0.22);
   --unv-bg: #EFE9DB; --unv-fg: #6E6553; --unv-ring: rgba(110,101,83,0.24);
   --disp-bg: #F7E4DC; --disp-fg: #A2452A; --disp-ring: rgba(162,69,42,0.24);
+  /* Map pins keep the light palette's ink in both schemes: they sit on
+     Apple's map, which has its own light and dark. */
+  --pin-conf: #1B5E78; --pin-unv: #6E6553; --pin-disp: #A2452A;
   --display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
   --sans: "Cairo", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --radius: 18px; --max: 1080px;
@@ -216,6 +219,35 @@ h2 { font: 600 clamp(32px, 4.4vw, 44px)/1.12 var(--display); margin: 0 0 14px; }
 .search-form input { flex: 1 1 240px; min-width: 0; font: 500 17px/1.3 var(--sans); padding: 11px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
 .search-form .button { cursor: pointer; }
 .search-form .button svg { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; }
+
+/* The map: Apple's map, pins coloured only by the live label, always with its icon */
+.map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 14px; }
+.map-bar .area-note { margin: 0; flex: 1 1 260px; }
+.map-bar .area-retry { margin: 0; }
+.map-bar .button, .map-list .button { cursor: pointer; }
+.map-bar .button svg { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; }
+.map-canvas { height: min(68vh, 640px); min-height: 360px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: var(--tile); }
+.map-canvas[hidden], .map-legend[hidden] { display: none; }
+.map-legend { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 15px; color: var(--text-2); }
+.map-legend li { display: inline-flex; align-items: center; gap: 8px; }
+.map-legend .map-pin { height: 28px; filter: none; }
+.map-legend .map-pin::after { display: none; }
+.map-place { margin-top: 18px; }
+.map-place .area-list { margin: 0; }
+.map-list { margin-top: 28px; }
+.map-list h2 { font: 600 28px/1.2 var(--display); margin: 0 0 6px; }
+.map-pin { --pin: var(--green); position: relative; display: inline-block; width: 28px; height: 36px; cursor: pointer; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.35)); }
+.map-pin-dot { position: absolute; top: 0; left: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--pin); border: 2px solid #FFFFFF; display: grid; place-items: center; color: #FFFFFF; }
+.map-pin-dot svg { width: 16px; height: 16px; }
+.map-pin::after { content: ""; position: absolute; left: 9px; top: 25px; border-style: solid; border-width: 11px 5px 0; border-color: var(--pin) transparent transparent; }
+.map-pin.certified .map-pin-dot { border-color: var(--brass); }
+.map-pin.confirmed { --pin: var(--pin-conf); }
+.map-pin.unverified { --pin: var(--pin-unv); }
+.map-pin.disputed { --pin: var(--pin-disp); }
+.map-pin.plain { --pin: var(--ink); }
+.map-pin.plain .map-pin-dot { background: #FFFFFF; border-color: var(--ink); }
+.map-pin.plain .map-pin-dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+.map-pin.is-selected { transform: scale(1.2); transform-origin: 50% 100%; z-index: 2; }
 .search-more { margin: 18px 0 0; }
 .search-more .button { cursor: pointer; }
 
