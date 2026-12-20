@@ -91,6 +91,7 @@
     show(f('gone'), true);
     show(f('actions'), false);
     show(f('hours-box'), false);
+    show(f('reviews-box'), false);
   }
 
   function read(id, columns) {

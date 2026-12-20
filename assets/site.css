@@ -22,6 +22,8 @@
   --display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
   --sans: "Cairo", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --radius: 18px; --max: 1080px;
+  /* The app's danger is its terracotta, in both schemes (theme.ts). */
+  --danger: var(--disp-fg);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -256,6 +258,84 @@ h2 { font: 600 clamp(32px, 4.4vw, 44px)/1.12 var(--display); margin: 0 0 14px; }
 .map-measure .map-pin-name, .map-names .map-measure .map-pin-name { display: inline-block; position: static; transform: none; }
 .search-more { margin: 18px 0 0; }
 .search-more .button { cursor: pointer; }
+
+/* Reviews on a place page, and the account page. Taste, not trust: brass
+   stars, stone avatars, and none of the label colours. */
+.place-reviews { padding: 0; margin: 32px 0 0; }
+.reviews-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.reviews-head h2 { font-size: clamp(26px, 3.4vw, 32px); margin: 0; }
+.reviews-head h2 .ar { font: 600 18px/1 var(--sans); color: var(--muted); margin-left: 6px; }
+.reviews-summary { margin: 0; display: flex; align-items: center; gap: 8px; color: var(--text-2); font-weight: 600; }
+.reviews-note { color: var(--text-2); margin: 12px 0 0; }
+.reviews-me { margin: 14px 0 0; }
+.reviews-who { margin: 0 0 10px; font-size: 15px; }
+.reviews-write { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0; }
+.reviews-status { background: var(--tile); border-radius: 12px; padding: 12px 16px; margin: 0 0 12px; color: var(--text-2); }
+.review-typed { margin: 0 0 12px; color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.stars { display: inline-flex; gap: 1px; font-size: 15px; line-height: 1; letter-spacing: 0; }
+.stars.big { font-size: 19px; }
+.stars .on { color: var(--brass); }
+.stars .off { color: var(--border); }
+@media (prefers-color-scheme: dark) { .stars .on { color: var(--brass-light); } }
+.review-list { list-style: none; margin: 18px 0 0; padding: 0; border-top: 1px solid var(--border); }
+.review { padding: 18px 0; border-bottom: 1px solid var(--border); display: grid; gap: 8px; }
+.review-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.review-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--tile); color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; font: 700 14px/1 var(--sans); }
+.review-author { font-weight: 700; overflow-wrap: anywhere; }
+.review-you { font-size: 13px; font-weight: 600; color: var(--accent-brass); }
+.review-date { margin-left: auto; color: var(--muted); font-size: 14px; }
+.review-body { margin: 0; color: var(--text-2); white-space: pre-line; overflow-wrap: anywhere; }
+.review-tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.review-tags li { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 3px 10px; font-size: 13px; color: var(--text-2); }
+.review-tags .ar, .tag-choice .ar, .reason .ar, .reviews-status .ar { color: var(--muted); }
+.review-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 14px; }
+.helpful { font: 600 14px/1.2 var(--sans); color: var(--text-2); }
+button.helpful { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+button.helpful.is-marked { color: var(--accent-brass); border-color: var(--brass); }
+button.link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+button.link.danger { color: var(--danger); }
+.button.danger { background: var(--danger); color: var(--cream); border: 0; }
+@media (prefers-color-scheme: dark) { .button.danger { color: var(--green-darkest); } }
+.button[disabled] { opacity: 0.6; cursor: default; }
+.stars-input input:disabled + label, button.link[disabled] { cursor: default; opacity: .6; }
+.review-panel:empty { display: none; }
+.review-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+.confirm-row p { margin: 0 0 10px; }
+.confirm-row .confirm-note { display: block; margin: 4px 0 10px; color: var(--text-2); font-size: 15px; }
+.confirm-row .confirm-note[hidden] { display: none; }
+.member-form { display: grid; gap: 8px; max-width: 34em; }
+.member-form label, .member-form legend { font-weight: 700; }
+.member-form fieldset { border: 0; margin: 0 0 6px; padding: 0; min-width: 0; }
+.member-form input[type="email"], .member-form input[type="password"], .member-form input[type="text"], .member-form textarea {
+  font: 500 16px/1.4 var(--sans); padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); width: 100%; }
+.member-form textarea { resize: vertical; }
+.member-form .hint { margin: 0; color: var(--muted); font-size: 14px; }
+.form-error { margin: 0; color: var(--danger); font-weight: 600; }
+.form-warning { margin: 0; color: var(--danger); font-size: 14px; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 0; }
+.form-actions .button, .reviews-write .button, .reviews-more .button, .account-actions .button { cursor: pointer; }
+.star-row { display: flex; gap: 2px; margin-top: 4px; }
+.stars-input input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.stars-input label { font-size: 32px; line-height: 1; color: var(--border); cursor: pointer; padding: 2px; }
+.stars-input label.on { color: var(--brass); }
+@media (prefers-color-scheme: dark) { .stars-input label.on { color: var(--brass-light); } }
+.stars-input input:focus-visible + label { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+.tag-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.tag-choice input, .reason input { margin: 0 6px 0 0; accent-color: var(--brass); }
+.tag-choice label { font-weight: 500; border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px 4px 0; background: var(--surface); }
+.tag-choice { display: inline-flex; align-items: center; border-radius: 999px; padding-left: 10px; border: 1px solid transparent; }
+.reason { display: flex; align-items: center; padding: 4px 0; }
+.reason label { font-weight: 500; }
+.reviews-more { margin: 16px 0 0; }
+.account { max-width: 760px; margin: 0 auto; padding: 32px 20px 72px; }
+.account-box { padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; }
+.account-box h2 { font: 700 20px/1.3 var(--sans); margin: 0 0 8px; }
+.account-tabs { display: flex; gap: 6px; margin: 0 0 18px; border-bottom: 1px solid var(--border); }
+.account-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 4px; margin-right: 14px; font: 700 16px/1.2 var(--sans); color: var(--text-2); cursor: pointer; }
+.account-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--brass); }
+.account-note { color: var(--text-2); }
+.account-help { margin: 22px 0 0; font-size: 15px; }
+.account-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* Footer */
 footer.site { padding: 40px 0 48px; color: var(--chrome-text-2); font-size: 15px; }
