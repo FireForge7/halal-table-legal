@@ -247,7 +247,13 @@ h2 { font: 600 clamp(32px, 4.4vw, 44px)/1.12 var(--display); margin: 0 0 14px; }
 .map-pin.plain { --pin: var(--ink); }
 .map-pin.plain .map-pin-dot { background: #FFFFFF; border-color: var(--ink); }
 .map-pin.plain .map-pin-dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+/* SELECTED in assets/map.js mirrors this scale: the names are placed by it. */
 .map-pin.is-selected { transform: scale(1.2); transform-origin: 50% 100%; z-index: 2; }
+.map-pin-name { display: none; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px/1.3 var(--sans); color: var(--text); pointer-events: none; text-shadow: 0 0 1px var(--bg), 0 0 2px var(--bg), 0 0 2px var(--bg), 0 0 3px var(--bg), 0 0 4px var(--bg); }
+.map-names .map-pin-name:not(.is-hidden) { display: block; }
+.map-measure { position: absolute; left: -9999px; top: 0; visibility: hidden; }
+/* Each name measured at its own width, also while names are shown (as specific as the rule above, and later). */
+.map-measure .map-pin-name, .map-names .map-measure .map-pin-name { display: inline-block; position: static; transform: none; }
 .search-more { margin: 18px 0 0; }
 .search-more .button { cursor: pointer; }
 
