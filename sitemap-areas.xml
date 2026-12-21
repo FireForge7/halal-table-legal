@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://halaltable.app/halal/</loc></url>
+  <url><loc>https://halaltable.app/halal/az/</loc></url>
   <url><loc>https://halaltable.app/halal/ca/</loc></url>
   <url><loc>https://halaltable.app/halal/ca/anaheim/</loc></url>
   <url><loc>https://halaltable.app/halal/ca/anaheim/american/</loc></url>
@@ -132,6 +133,7 @@
   <url><loc>https://halaltable.app/halal/fl/orlando/american/</loc></url>
   <url><loc>https://halaltable.app/halal/fl/orlando/middle-eastern/</loc></url>
   <url><loc>https://halaltable.app/halal/fl/orlando/certified/</loc></url>
+  <url><loc>https://halaltable.app/halal/ga/</loc></url>
   <url><loc>https://halaltable.app/halal/il/</loc></url>
   <url><loc>https://halaltable.app/halal/il/aurora/</loc></url>
   <url><loc>https://halaltable.app/halal/il/aurora/certified/</loc></url>
@@ -291,6 +293,10 @@
   <url><loc>https://halaltable.app/halal/ny/syracuse/middle-eastern/</loc></url>
   <url><loc>https://halaltable.app/halal/ny/utica/</loc></url>
   <url><loc>https://halaltable.app/halal/ny/yonkers/</loc></url>
+  <url><loc>https://halaltable.app/halal/nc/</loc></url>
+  <url><loc>https://halaltable.app/halal/oh/</loc></url>
+  <url><loc>https://halaltable.app/halal/oh/cincinnati/</loc></url>
+  <url><loc>https://halaltable.app/halal/oh/columbus/</loc></url>
   <url><loc>https://halaltable.app/halal/pa/</loc></url>
   <url><loc>https://halaltable.app/halal/pa/philadelphia/</loc></url>
   <url><loc>https://halaltable.app/halal/pa/philadelphia/american/</loc></url>
@@ -347,6 +353,8 @@
   <url><loc>https://halaltable.app/halal/va/fairfax/</loc></url>
   <url><loc>https://halaltable.app/halal/va/fairfax/american/</loc></url>
   <url><loc>https://halaltable.app/halal/va/falls-church/</loc></url>
+  <url><loc>https://halaltable.app/halal/va/richmond/</loc></url>
+  <url><loc>https://halaltable.app/halal/va/richmond/certified/</loc></url>
   <url><loc>https://halaltable.app/halal/wa/</loc></url>
   <url><loc>https://halaltable.app/halal/wa/kent/</loc></url>
   <url><loc>https://halaltable.app/halal/wa/seattle/</loc></url>

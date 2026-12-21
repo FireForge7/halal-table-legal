@@ -321,9 +321,11 @@ button.link.danger { color: var(--danger); }
 @media (prefers-color-scheme: dark) { .stars-input label.on { color: var(--brass-light); } }
 .stars-input input:focus-visible + label { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
 .tag-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-.tag-choice input, .reason input { margin: 0 6px 0 0; accent-color: var(--brass); }
-.tag-choice label { font-weight: 500; border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px 4px 0; background: var(--surface); }
-.tag-choice { display: inline-flex; align-items: center; border-radius: 999px; padding-left: 10px; border: 1px solid transparent; }
+.reason input { margin: 0 6px 0 0; accent-color: var(--brass); }
+.tag-choice { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 999px; padding-left: 14px; background: var(--surface); }
+.tag-choice:has(input:checked) { border-color: var(--brass); }
+.tag-choice input { margin: 0; accent-color: var(--brass); }
+.tag-choice label { font-weight: 500; padding: 5px 16px 5px 0; cursor: pointer; }
 .reason { display: flex; align-items: center; padding: 4px 0; }
 .reason label { font-weight: 500; }
 .reviews-more { margin: 16px 0 0; }
