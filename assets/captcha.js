@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var KEY = "";
+  var KEY = "0x4AAAAAAG8_ZbtqCoAwhtsU";
   var SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
   var loading = null;
 
