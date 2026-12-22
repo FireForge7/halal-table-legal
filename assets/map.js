@@ -52,10 +52,18 @@
     }
     item.setAttribute('data-shown', row.halal_status);
   }
-  var COLUMNS = "id,halal_status,certification_body,certificate_url";
+  function call(name, body) {
+    if (!LIVE) return Promise.reject(new Error('no database'));
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 10000);
+    return fetch(LIVE.url + '/rest/v1/rpc/' + name, { method: 'POST', headers: { apikey: LIVE.key, Authorization: 'Bearer ' + LIVE.key, Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl ? ctrl.signal : undefined })
+      .then(function (res) { clearTimeout(timer); if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); },
+        function (e) { clearTimeout(timer); throw e; })
+      .then(function (answer) { if (!answer || !Array.isArray(answer.places)) throw new Error('not an answer'); return answer; });
+  }
+  function roughly(n) { return Math.round(n * 100) / 100; }
   var CATEGORY = {"restaurant":{"en":"Restaurant","plural":"Restaurants"},"cafe":{"en":"Café","plural":"Cafés"},"bakery":{"en":"Bakery","plural":"Bakeries"},"food_truck":{"en":"Food truck","plural":"Food trucks"},"butcher":{"en":"Halal butcher","plural":"Halal butchers"},"grocery":{"en":"Grocery","plural":"Groceries"},"caterer":{"en":"Caterer","plural":"Caterers"},"other":{"en":"Other","plural":"Other"}};
-  var FIELDS = ["id","name","category","cuisines","address_line1","city","region","postal_code","latitude","longitude"];
-  var PAGE = 50;
+  var MOST = 250; // a view of more places than this is not listed
   var ORDER = ['certified', 'community_confirmed', 'unverified', 'disputed'];
   var CLUSTER = '#10231B'; // the site's ink
   function categoryLine(row) {
@@ -79,27 +87,25 @@
   var placeBox = part('place'), inview = part('inview'), countEl = part('count'), list = part('list'), more = part('more');
   function note(text) { noteEl.textContent = text; }
 
-  var places = null;   // the index, once loaded
-  var labels = null;   // id → live row, once read
-  var labelRead = null;
-  var labelsFailed = false;
-  var MK = null, map = null, inView = [], shown = 0, failed = false;
+  var MK = null, map = null, failed = false;
+  var turn = 0;         // each view asked for: a slow answer to an older one is dropped
+  var asked = null;     // the view on show, as it was asked for
+  var total = 0, shown = 0; // the places in it, and how many are listed
+  var loaded = false;   // a view has been answered
+  var loadFailed = false; // the last one was not
 
   // Only the markers in and around the view are on the map, never one per
-  // place: the world is cut into a grid fixed to it (so a pan never moves a
-  // cluster), a place alone in its cell is a pin, a cell of several is a
-  // cluster, and from street level every place is a pin. The markers are
-  // swapped when the map stops moving.
+  // place: the database cuts the world into a grid fixed to it (so a pan never
+  // moves a cluster), a place alone in its cell is a pin, a cell of several is
+  // a cluster, and from street level every place is a pin. The markers are
+  // swapped when the answer for a view comes; until then the last ones stay.
   var CELL = 48;       // px: the smallest a grid cell gets (48 to 96 at the zoom shown)
-  var MARGIN = 0.3;    // of the view on each side, so a short pan finds its markers there
   var ALL_PINS = 16;   // zoom from which no place is clustered
   var NAMES = 12;      // zoom from which names show under the pins: about a city
   var NAME_MAX = 140;  // px, as .map-pin-name's max-width
   var SELECTED = 1.2;  // as .map-pin.is-selected's scale, which its name takes too
   var pinOf = {};      // id → its annotation, made when first needed
-  var cellsAt = {};    // grid level → its cells
-  var lessOf = {};     // a cell without the selected place, while it is selected
-  var clusterOf = {};  // a cell → its annotation
+  var clusterOf = {};  // a cell and its count → its annotation
   var onMap = [];      // the annotations on the map now
   var chosen = null;   // the selected pin: a swap never takes it off
   var swaps = 0;
@@ -116,13 +122,12 @@
     noteEl.appendChild(document.createTextNode(', or browse by state and city below.'));
   }
 
-  // A place's label for its pin, or null for a plain pin: none read yet, or
-  // Certified without its certifier.
+  // A place's label for its pin, or null for a plain pin: Certified without
+  // its certifier, or a label this page does not know.
   function statusOf(p) {
-    var row = labels && labels[p.id];
-    if (!row || !LABELS[row.halal_status]) return null;
-    if (row.halal_status === 'certified' && !clean(row.certification_body)) return null;
-    return row.halal_status;
+    if (!LABELS[p.halal_status]) return null;
+    if (p.halal_status === 'certified' && !clean(p.certification_body)) return null;
+    return p.halal_status;
   }
   // A pin, and under it the place's name and nothing else: the pin's colour and
   // icon carry the label. Screen readers have the name already, as the title.
@@ -160,85 +165,32 @@
   function mercX(lon) { return (lon + 180) / 360; }
   function mercY(lat) { var s = Math.sin(Math.max(-85, Math.min(85, lat)) * Math.PI / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); }
   function lonOf(x) { return x * 360 - 180; }
+  function turned(lon) { return ((lon + 180) % 360 + 360) % 360 - 180; }
   function latOf(y) { return Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI; }
 
-  function loadIndex() {
-    return fetch(root.getAttribute('data-index'), { headers: { Accept: 'application/json' } })
-      .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
-      .then(function (data) {
-        var at = {};
-        FIELDS.forEach(function (f, i) { at[f] = i; });
-        places = (data && Array.isArray(data.places) ? data.places : []).map(function (a) {
-          var p = {};
-          FIELDS.forEach(function (f) { p[f] = a[at[f]]; });
-          return p;
-        }).filter(function (p) { return PLACE_ID.test(p.id) && isFinite(p.latitude) && isFinite(p.longitude); });
-        places.forEach(function (p) { p.mx = mercX(p.longitude); p.my = mercY(p.latitude); });
-      });
+  // A place as the database sends it, with its position in the grid's terms.
+  function known(p) {
+    if (!p || !PLACE_ID.test(p.id) || !isFinite(p.latitude) || !isFinite(p.longitude)) return null;
+    p.mx = mercX(p.longitude);
+    p.my = mercY(p.latitude);
+    return p;
   }
 
-  // Every active place's label, in pages of 1,000, when the page opens: the
-  // read search makes, the same whatever the map shows.
-  function readLabels() {
-    if (labels || labelRead || !LIVE) { if (!LIVE) labelsFailed = true; return; }
-    var out = {};
-    function page(offset) {
-      return read('places?select=' + COLUMNS + '&state=eq.active&order=id.asc&limit=1000&offset=' + offset).then(function (rows) {
-        if (!Array.isArray(rows)) throw new Error('not a list');
-        rows.forEach(function (r) { if (r && PLACE_ID.test(r.id)) out[r.id] = r; });
-        return rows.length < 1000 || offset > 100000 ? out : page(offset + 1000);
-      });
-    }
-    labelRead = page(0).then(function (all) {
-      labels = all;
-      labelsFailed = false;
-      labelRead = null;
-      repaint();
-    }, function () {
-      labelsFailed = true;
-      labelRead = null;
-      status();
-    });
+  function placesLine() {
+    if (loadFailed) return loaded ? 'This part of the map could not load just now.' : 'The places could not load just now.';
+    if (loaded) return 'Labels are read from Halal Table as you move the map. Select a pin, or use the list below the map.';
+    return 'Loading places…';
   }
-
-  function labelLine() {
-    if (labels) return 'Labels read from Halal Table just now. Select a pin, or use the list below the map.';
-    if (labelsFailed) return 'Labels could not load just now, so every pin is plain. Each place’s page shows its label.';
-    return 'Reading labels from Halal Table…';
-  }
-  function status() {
-    if (failed) return;
-    retry.hidden = !labelsFailed || !LIVE;
-    if (!map) return;
-    say();
-  }
-  // Near me's last line stays when the label read lands after it; a failed
+  // Near me's last line stays when a view's answer lands after it; a failed
   // read's explanation stays in front of it while Try again is offered.
   var nearLine = '';
   function aside(text) { nearLine = text; say(); }
   function say() {
     if (failed) return; // "The map could not load just now…" and its link stay
-    if (!nearLine) note(labelLine());
-    else note(labelsFailed && !labels ? labelLine() + ' ' + nearLine : nearLine);
-  }
-
-  // After the read: a colour and icon for each pin made so far (the rest take
-  // theirs when made), and places no longer listed leave the map and its clusters.
-  function repaint() {
-    if (failed) return;
-    if (!map || !labels) { status(); return; }
-    var gone = false;
-    places.forEach(function (p) { if (!p.gone && !labels[p.id]) { p.gone = true; gone = true; } });
-    if (gone) { cellsAt = {}; lessOf = {}; clusterOf = {}; }
-    if (chosen && chosen.data.place.gone) { chosen = null; choose(null); }
-    Object.keys(pinOf).forEach(function (k) {
-      var d = pinOf[k].data;
-      paint(d.el, statusOf(d.place), pinOf[k] === chosen, clean(d.place.name));
-    });
-    [].forEach.call(list.children, label);
-    [].forEach.call(placeBox.querySelector('ul').children, label);
-    update();
-    status();
+    retry.hidden = !loadFailed;
+    var text = !nearLine ? placesLine() : loadFailed ? placesLine() + ' ' + nearLine : nearLine;
+    // Said once: the note is read aloud when it changes, and the map moves often.
+    if (noteEl.textContent !== text) note(text);
   }
 
   function item(p) {
@@ -250,10 +202,9 @@
     var addr = addressLine(p);
     if (addr) { var at = document.createElement('span'); at.className = 'area-addr'; at.textContent = addr; li.appendChild(at); }
     var slot = document.createElement('span'); slot.className = 'area-label'; slot.setAttribute('data-f', 'label'); li.appendChild(slot);
-    label(li);
+    show(li, p);
     return li;
   }
-  function label(li) { if (labels) show(li, labels[li.getAttribute('data-id')] || null); }
 
   function choose(p) {
     var ul = placeBox.querySelector('ul');
@@ -276,78 +227,75 @@
     return { n: n, s: s, e: e, w: w, x0: x0, x1: x1, y0: y0, y1: y1, W: W, H: (y1 - y0) * px, px: px, zoom: Math.log(px / 256) / Math.LN2 };
   }
 
-  // The places by grid cell at one level, worked out once for it.
-  function cells(level) {
-    if (cellsAt[level]) return cellsAt[level];
-    var k = Math.pow(2, level), at = {}, out = [];
-    places.forEach(function (p) {
-      if (p.gone) return;
-      var key = level + ':' + Math.floor(p.mx * k) + ':' + Math.floor(p.my * k), c = at[key];
-      if (!c) { c = at[key] = { key: key, members: [], mx: 0, my: 0 }; out.push(c); }
-      c.members.push(p);
-      c.mx += p.mx;
-      c.my += p.my;
-    });
-    out.forEach(function (c) { c.mx /= c.members.length; c.my /= c.members.length; });
-    return (cellsAt[level] = out);
-  }
-  // A cell without one place (the selected one, which has its own pin), worked out once.
-  function without(c, p) {
-    var key = c.key + '/' + p.id;
-    if (lessOf[key]) return lessOf[key];
-    var members = c.members.filter(function (q) { return q !== p; }), mx = 0, my = 0;
-    members.forEach(function (q) { mx += q.mx; my += q.my; });
-    return (lessOf[key] = { key: key, members: members, mx: members.length ? mx / members.length : 0, my: members.length ? my / members.length : 0 });
-  }
-
   function pin(p) {
-    if (pinOf[p.id]) return pinOf[p.id];
+    var a = pinOf[p.id];
+    if (a) {
+      // Asked for before: its label may have changed since.
+      var was = statusOf(a.data.place);
+      a.data.place = p;
+      if (statusOf(p) !== was) paint(a.data.el, statusOf(p), a === chosen, clean(p.name));
+      return a;
+    }
     var data = { place: p, el: paint(document.createElement('div'), statusOf(p), false, clean(p.name)) };
     return (pinOf[p.id] = new MK.Annotation(new MK.Coordinate(p.latitude, p.longitude), function () { return data.el; }, { title: clean(p.name), calloutEnabled: false, data: data }));
   }
   // Clusters: the site's ink with a count, never a label's colour.
   function cluster(c) {
-    if (clusterOf[c.key]) return clusterOf[c.key];
-    var n = c.members.length;
+    var key = [c.key, c.n, Number(c.mx).toFixed(9), Number(c.my).toFixed(9)].join('/');
+    if (clusterOf[key]) return clusterOf[key];
     var options = {
-      color: CLUSTER, glyphColor: '#FFFFFF', glyphText: n < 1000 ? String(n) : Math.floor(n / 100) / 10 + 'k',
+      color: CLUSTER, glyphColor: '#FFFFFF', glyphText: c.n < 1000 ? String(c.n) : Math.floor(c.n / 100) / 10 + 'k',
       // The count is on the marker; the title is for screen readers.
-      title: n.toLocaleString('en-US') + ' places', subtitle: '', calloutEnabled: false, data: { cluster: c }
+      title: Number(c.n).toLocaleString('en-US') + ' places', subtitle: '', calloutEnabled: false, data: { cluster: c }
     };
     if (MK.FeatureVisibility) options.titleVisibility = MK.FeatureVisibility.Hidden;
-    return (clusterOf[c.key] = new MK.MarkerAnnotation(new MK.Coordinate(latOf(c.my), lonOf(c.mx)), options));
+    return (clusterOf[key] = new MK.MarkerAnnotation(new MK.Coordinate(latOf(c.my), lonOf(c.mx)), options));
   }
 
-  // When the map has moved: its markers, and the list and count of what is in view.
+  // When the map has stopped: the names under the pins it has, and a request
+  // for the markers and the list of what is in view.
   function update() {
-    var v = swap();
-    if (v) { visible(v); countLine(v); }
+    if (!map || failed) return;
+    var v = view(), mine = ++turn, not = chosen ? chosen.data.place.id : null;
+    var whole = v.x1 - v.x0 >= 1;
+    var body = {
+      in_south: Math.max(-90, v.s), in_north: Math.min(90, v.n),
+      in_west: whole ? -180 : turned(v.w), in_east: whole ? 180 : turned(v.e),
+      in_level: Math.max(0, Math.floor(Math.log(v.px / CELL) / Math.LN2)),
+      in_all: v.zoom >= ALL_PINS
+    };
+    // The selected place has its own pin, so no cluster counts it.
+    if (not) body.in_without = not;
+    names(v);
+    call('web_map', body).then(function (answer) {
+      if (mine !== turn || failed) return;
+      if (!Array.isArray(answer.markers)) throw new Error('not a view');
+      // Another pin was selected, or none is now: this view leaves out the wrong one.
+      if ((chosen ? chosen.data.place.id : null) !== not) { update(); return; }
+      loaded = true;
+      loadFailed = false;
+      asked = body;
+      total = Number(answer.total) || 0;
+      swap(answer.markers);
+      listed(answer);
+      countLine(v);
+      say();
+    }).catch(function () {
+      if (mine !== turn || failed) return;
+      loadFailed = true;
+      say();
+    });
   }
-  // The markers for the view and a margin around it, put on the map in place
-  // of the last ones: only those that changed are added or taken off. Then the
-  // names under them.
-  function swap() {
-    if (!map || failed || !places) return null;
-    var v = view(), want = [], stamp = ++swaps;
-    var level = Math.max(0, Math.floor(Math.log(v.px / CELL) / Math.LN2)), k = Math.pow(2, level);
-    // A cluster stands at its places' centre, up to a cell away from a place
-    // in view, so the margin is never less than a cell (a narrow phone's 30%
-    // can be less than one).
-    var cell = v.zoom >= ALL_PINS ? 0 : 1 / k;
-    var dx = Math.max((v.x1 - v.x0) * MARGIN, cell), dy = Math.max((v.y1 - v.y0) * MARGIN, cell);
-    var ax = v.x0 - dx, bx = v.x1 + dx, ay = v.y0 - dy, by = v.y1 + dy;
-    function around(x, y) { return y >= ay && y <= by && ((x >= ax && x <= bx) || (x + 1 >= ax && x + 1 <= bx) || (x - 1 >= ax && x - 1 <= bx)); }
+  // The view's markers, put on the map in place of the last ones: only those
+  // that changed are added or taken off. Then the names under them.
+  function swap(markers) {
+    var want = [], stamp = ++swaps;
     function take(a) { if (a.data.stamp !== stamp) { a.data.stamp = stamp; want.push(a); } }
-    if (v.zoom >= ALL_PINS) places.forEach(function (p) { if (!p.gone && around(p.mx, p.my)) take(pin(p)); });
-    else {
-      // The selected place has its own pin, so its cell's cluster counts it no more while it is selected.
-      var cp = chosen ? chosen.data.place : null;
-      var ck = cp ? level + ':' + Math.floor(cp.mx * k) + ':' + Math.floor(cp.my * k) : '';
-      cells(level).forEach(function (c) {
-        if (c.key === ck) c = without(c, cp);
-        if (c.members.length && around(c.mx, c.my)) take(c.members.length === 1 ? pin(c.members[0]) : cluster(c));
-      });
-    }
+    markers.forEach(function (m) {
+      if (!m) return;
+      if (m.place) { if (known(m.place)) take(pin(m.place)); }
+      else if (m.n > 0 && isFinite(m.mx) && isFinite(m.my)) take(cluster(m));
+    });
     if (chosen) take(chosen);
     var off = onMap.filter(function (a) { return a.data.stamp !== stamp; });
     var add = want.filter(function (a) { return !a.data.on; });
@@ -356,8 +304,7 @@
     if (off.length) map.removeAnnotations(off);
     if (add.length) map.addAnnotations(add);
     onMap = want;
-    names(v);
-    return v;
+    names(view());
   }
 
   // Names under the pins from about a city's zoom, each only where it covers
@@ -413,35 +360,44 @@
     root.removeChild(box);
   }
 
-  // The places inside the map's view, A to Z (the index's order).
-  function visible(v) {
-    if (!map || failed) return;
-    v = v || view();
-    inView = places.filter(function (p) {
-      return !p.gone && p.latitude <= v.n && p.latitude >= v.s && (v.w <= v.e ? p.longitude >= v.w && p.longitude <= v.e : p.longitude >= v.w || p.longitude <= v.e);
-    });
+  // The places in view, A to Z, 50 at a time; none while there are too many.
+  function listed(answer) {
     list.textContent = '';
     shown = 0;
-    showMore();
+    addListed(answer);
     inview.hidden = false;
+  }
+  function addListed(answer) {
+    answer.places.forEach(function (p) { if (known(p)) list.appendChild(item(p)); });
+    shown += answer.places.length;
+    more.hidden = !answer.places.length || shown >= total;
+  }
+  function showMore() {
+    if (!asked) return;
+    var mine = turn, body = {};
+    Object.keys(asked).forEach(function (k) { body[k] = asked[k]; });
+    body.in_offset = shown;
+    more.disabled = true;
+    call('web_map', body).then(function (answer) {
+      more.disabled = false;
+      if (mine === turn) addListed(answer);
+    }, function () {
+      more.disabled = false; // still there to press again
+    });
   }
   // A cluster stands at its places' centre, so near an edge a count in view can
   // take in places just past it: the line says so when one on the map does.
   function countLine(v) {
-    var count = inView.length;
     var past = onMap.some(function (a) {
       var c = a.data.cluster;
-      return c && inside(v, c.mx, c.my) && c.members.some(function (p) { return !inside(v, p.mx, p.my); });
+      return c && inside(v, c.mx, c.my) && !(inside(v, mercX(c.west), mercY(c.north)) && inside(v, mercX(c.east), mercY(c.south)));
     });
-    countEl.textContent = count ? (count === 1 ? '1 place' : count.toLocaleString('en-US') + ' places') + ' in view, A to Z.' + (past ? ' A count on the map can include places just past its edge.' : '') : 'No place in view. Zoom out or move the map.';
+    var many = total > MOST;
+    countEl.textContent = !total ? 'No place in view. Zoom out or move the map.'
+      : (total === 1 ? '1 place' : total.toLocaleString('en-US') + ' places') + ' in view' + (many ? '. Zoom in to list them.' : ', A to Z.')
+        + (past ? ' A count on the map can include places just past its edge.' : '');
   }
   function inside(v, x, y) { return y >= v.y0 && y <= v.y1 && ((x >= v.x0 && x <= v.x1) || (x + 1 >= v.x0 && x + 1 <= v.x1)); }
-  function showMore() {
-    var next = inView.slice(shown, shown + PAGE);
-    next.forEach(function (p) { list.appendChild(item(p)); });
-    shown += next.length;
-    more.hidden = shown >= inView.length;
-  }
 
   // A region around some places (never around the visitor), padded.
   function regionOf(some, pad, least) {
@@ -493,14 +449,19 @@
       var a = event.annotation, d = a && a.data;
       if (!d) return;
       // A cluster: zoom to its places.
-      if (d.cluster) { a.selected = false; map.setRegionAnimated(regionOf(d.cluster.members, 0.4, 0.004), true); return; }
+      if (d.cluster) {
+        var c = d.cluster;
+        a.selected = false;
+        map.setRegionAnimated(regionOf([{ latitude: c.north, longitude: c.east }, { latitude: c.south, longitude: c.west }], 0.4, 0.004), true);
+        return;
+      }
       if (!d.place) return;
       chosen = a;
       d.el.classList.add('is-selected');
       choose(d.place);
-      // The map has not moved, so the list stays as it is, Show more and all.
-      var v = swap();
-      if (v) countLine(v);
+      // The map has not moved, so its markers and the list stay as they are,
+      // Show more and all: only the names are placed again, this one's first.
+      if (!failed) names(view());
     });
     map.addEventListener('deselect', function (event) {
       var a = event.annotation, d = a && a.data;
@@ -516,36 +477,43 @@
       if (!failed) names(view());
     });
     map.addEventListener('region-change-end', update);
-    if (places.length) map.region = regionOf(places, 0.1, 0.05);
+    var box = String(root.getAttribute('data-bounds') || '').split(',').map(Number);
+    if (box.length === 4 && box.every(isFinite)) map.region = regionOf([{ latitude: box[0], longitude: box[1] }, { latitude: box[2], longitude: box[3] }], 0.1, 0.05);
     drawLegend();
+    say();
     update();
-    repaint();
     if (navigator.geolocation) near.hidden = false;
     // Names measured before the site's font came are measured again.
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { widthOf = {}; if (map && !failed) names(view()); });
   }
 
-  // Near me: the places nearest the visitor, found here in the page, and the map
-  // moved to show them. The position itself never goes to MapKit (so never to
-  // Apple) nor to us; Apple loads the area the map then shows.
+  // Near me: the map moved to show the places nearest the visitor. The position
+  // never goes to MapKit (so never to Apple): the database is asked for the
+  // places nearest to it rounded, and the nearest of those are found here.
+  // Apple loads the area the map then shows.
   var NEAR = 10;
-  function nearest(lat, lon) {
-    var k = Math.cos(lat * Math.PI / 180);
-    return places.filter(function (p) { return !p.gone; }).map(function (p) {
-      var dy = p.latitude - lat, dx = (p.longitude - lon) * k;
-      return { p: p, d: dx * dx + dy * dy };
-    }).sort(function (a, b) { return a.d - b.d; }).slice(0, NEAR).map(function (x) { return x.p; });
-  }
-  function showNearest(pos) {
+  function showNearest(run, pos) {
     if (failed) return;
     var lat = Number(pos && pos.coords && pos.coords.latitude), lon = Number(pos && pos.coords && pos.coords.longitude);
-    var close = isFinite(lat) && isFinite(lon) ? nearest(lat, lon) : [];
-    if (!close.length) { aside('No places to show near you.'); return; }
-    // The map moves to them, and its markers come when it stops, as after any
-    // move: none is put on here, so none is counted twice by a cluster still
-    // there (when the map is already in place, it does not move at all).
-    map.setRegionAnimated(regionOf(close, 0.5, 0.05), true);
-    aside('The ' + close.length + (close.length === 1 ? ' place' : ' places') + ' nearest you.');
+    if (!isFinite(lat) || !isFinite(lon)) { near.disabled = false; aside('No places to show near you.'); return; }
+    call('web_search', { in_lat: roughly(lat), in_lng: roughly(lon) }).then(function (answer) {
+      if (run !== nearRun || failed) return;
+      near.disabled = false;
+      var k = Math.cos(lat * Math.PI / 180);
+      var close = answer.places.filter(known).map(function (p) {
+        var dy = p.latitude - lat, dx = (p.longitude - lon) * k;
+        return { p: p, d: dx * dx + dy * dy };
+      }).sort(function (a, b) { return a.d - b.d; }).slice(0, NEAR).map(function (x) { return x.p; });
+      if (!close.length) { aside('No places to show near you.'); return; }
+      // The map moves to them, and its markers come when it stops, as after any
+      // move (when the map is already in place, it does not move at all).
+      map.setRegionAnimated(regionOf(close, 0.5, 0.05), true);
+      aside('The ' + close.length + (close.length === 1 ? ' place' : ' places') + ' nearest you.');
+    }).catch(function () {
+      if (run !== nearRun || failed) return;
+      near.disabled = false;
+      aside('The places near you could not load just now. Press Near me to try again.');
+    });
   }
 
   // Asking for the position: quickly first, from a reading up to ten minutes
@@ -569,7 +537,7 @@
     timer = setTimeout(function () { if (settle()) lost(run, attempt, 3); }, TRIES[attempt].timeout + GRACE);
     try {
       navigator.geolocation.getCurrentPosition(
-        function (pos) { if (settle()) { near.disabled = false; showNearest(pos); } },
+        function (pos) { if (settle()) showNearest(run, pos); },
         function (err) { if (settle()) lost(run, attempt, err && err.code); },
         TRIES[attempt]
       );
@@ -663,9 +631,9 @@
   }
 
   more.addEventListener('click', showMore);
-  // Try again starts over the line too: once the labels land, it says so;
-  // while Near me is still finding where the visitor is, its line stays.
-  retry.addEventListener('click', function () { retry.hidden = true; if (!near.disabled) nearLine = ''; note('Reading labels from Halal Table…'); readLabels(); });
+  // Try again starts over the line too; while Near me is still finding where
+  // the visitor is, its line stays.
+  retry.addEventListener('click', function () { if (!near.disabled) nearLine = ''; loadFailed = false; say(); update(); });
   near.addEventListener('click', function () {
     if (!map) return;
     var run = ++nearRun;
@@ -674,7 +642,6 @@
     locate(run, 0);
   });
 
-  if (!CONFIG || typeof CONFIG.token !== 'string' || !window.fetch || !window.Promise) { fail(); return; }
-  readLabels();
-  Promise.all([loadMapKit(), loadIndex()]).then(function (got) { start(got[0]); }).catch(fail);
+  if (!LIVE || !CONFIG || typeof CONFIG.token !== 'string' || !window.fetch || !window.Promise) { fail(); return; }
+  loadMapKit().then(start).catch(fail);
 })();

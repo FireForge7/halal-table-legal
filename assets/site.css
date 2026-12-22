@@ -311,6 +311,7 @@ button.link.danger { color: var(--danger); }
 .member-form textarea { resize: vertical; }
 .member-form .hint { margin: 0; color: var(--muted); font-size: 14px; }
 .form-error { margin: 0; color: var(--danger); font-weight: 600; }
+.bot-check { min-height: 65px; }
 .form-warning { margin: 0; color: var(--danger); font-size: 14px; }
 .form-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 0; }
 .form-actions .button, .reviews-write .button, .reviews-more .button, .account-actions .button { cursor: pointer; }

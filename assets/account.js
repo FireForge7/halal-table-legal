@@ -71,6 +71,11 @@
     el.textContent = message || '';
     show(el, !!message);
   }
+  // Shows the "not a robot" check in a form, when M asks for it.
+  function check(name) {
+    var C = window.HalalTableCaptcha;
+    return C ? function () { return C.solve(a(name)); } : null;
+  }
   function busy(button, on, label) {
     button.disabled = on;
     button.textContent = label;
@@ -85,7 +90,7 @@
     var password = field(a('sign-in'), 'password').value;
     if (!email || !password) { error('in-error', 'Enter your email and password.'); return; }
     busy(button, true, 'Signing in…');
-    M.signIn(email, password).then(function () {
+    M.signIn(email, password, check('in-check')).then(function () {
       field(a('sign-in'), 'password').value = '';
       if (next) { location.replace('./' + next); return; }
       render();
@@ -121,7 +126,7 @@
       } catch (err) {
         throw new Error(err instanceof R.ProfanityError ? err.message : 'Please choose a different username.');
       }
-      return M.signUp(email, password, name);
+      return M.signUp(email, password, name, check('up-check'));
     }).then(function (s) {
       field(form, 'password').value = '';
       if (s) {

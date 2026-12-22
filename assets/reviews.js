@@ -21,6 +21,8 @@
   var PAGE = 20;
   var SIGN_IN = './account/#next=' + encodeURIComponent('place/' + id);
   var AUTHOR = '*,author:profiles!reviews_user_id_fkey(id,username,display_name,avatar_url)';
+  // The app's PLACE_PHOTO_COLUMNS (src/types/database.ts).
+  var PHOTO_COLUMNS = 'id,place_id,user_id,storage_path,width,height,caption,kind,status,review_id,created_at';
   var qs = M.qs;
 
   // One rule: a form belongs to one member, and every write reads first.
@@ -645,7 +647,7 @@
       function readPhotos() {
         var mineNow = ++photoRead;
         show(photosNote, true);
-        M.rest('GET', 'place_photos?' + qs([['select', '*'], ['place_id', 'eq.' + id], ['status', 'eq.published'], ['order', 'created_at.desc']]), { as: owner }).then(function (rows) {
+        M.rest('GET', 'place_photos?' + qs([['select', PHOTO_COLUMNS], ['place_id', 'eq.' + id], ['status', 'eq.published'], ['order', 'created_at.desc']]), { as: owner }).then(function (rows) {
           if (mineNow !== photoRead) return;
           var some = !Array.isArray(rows) || rows.some(function (p) { return p && p.review_id === mine.id && p.status === 'published'; });
           show(photosNote, some);
@@ -716,7 +718,7 @@
       hold(true);
       save.textContent = 'Saving…';
       M.rules().then(function (R) {
-        R.assertClean(next.body || null);
+        R.assertCleanPost(next.body || null);
         // The member's own review is read once more, just before the save (and only while
         // the form is still theirs), so one written or changed since (in the app, or
         // another tab) is never replaced unseen.

@@ -2,7 +2,7 @@
   'use strict';
   var LIVE = window.HALAL_TABLE_LIVE || null;
   var STORE = "halaltable.session";
-  var RULES_SRC = "./assets/text-rules.js?v=eec7e35172";
+  var RULES_SRC = "./assets/text-rules.js?v=2c192d00e9";
   var CONFIRMED_URL = "https://halaltable.app/email-confirmed.html";
   var listeners = [];
   // The refresh on its way, for each member: a member is never handed another's.
@@ -101,29 +101,49 @@
     return s;
   }
 
-  function signIn(email, password) {
-    if (!LIVE) return Promise.reject(failure('Signing in is not available just now.'));
-    return auth('/token?' + qs([['grant_type', 'password']]), { email: email, password: password, gotrue_meta_security: {} })
-      .then(function (body) {
-        var s = keep(body);
-        if (!s) throw failure('Sign in failed. Please try again.');
-        return s;
+  // The "not a robot" check, as withCaptcha does it in src/lib/captcha.ts: a request
+  // goes first without a token, and once more with one if the server refuses it for
+  // that. solve shows the check and resolves with its token (assets/captcha.js).
+  function withCaptcha(solve, send) {
+    function refused(e) { return e.code === 'captcha_failed' || /captcha/i.test(e.message || ''); }
+    function notPassed() { return failure("The “not a robot” check did not finish. Check your connection and try again.", 'captcha'); }
+    return send({}).then(null, function (first) {
+      if (!refused(first)) throw first;
+      if (!solve) throw notPassed();
+      return solve().then(function (token) {
+        return send({ captcha_token: token }).then(null, function (second) {
+          throw refused(second) ? notPassed() : second;
+        });
       });
+    });
+  }
+
+  function signIn(email, password, solve) {
+    if (!LIVE) return Promise.reject(failure('Signing in is not available just now.'));
+    return withCaptcha(solve, function (security) {
+      return auth('/token?' + qs([['grant_type', 'password']]), { email: email, password: password, gotrue_meta_security: security });
+    }).then(function (body) {
+      var s = keep(body);
+      if (!s) throw failure('Sign in failed. Please try again.');
+      return s;
+    });
   }
 
   // Resolves with the session, or null when the email must be confirmed first.
-  function signUp(email, password, username) {
+  function signUp(email, password, username, solve) {
     if (!LIVE) return Promise.reject(failure('Creating an account is not available just now.'));
     return rules().then(function (R) {
       // As signUpWithPassword does: the username is shown on every review.
       R.assertCleanName(username);
-      return auth('/signup?' + qs([['redirect_to', CONFIRMED_URL]]), {
-        email: email,
-        password: password,
-        data: { username: username },
-        gotrue_meta_security: {},
-        code_challenge: null,
-        code_challenge_method: null
+      return withCaptcha(solve, function (security) {
+        return auth('/signup?' + qs([['redirect_to', CONFIRMED_URL]]), {
+          email: email,
+          password: password,
+          data: { username: username },
+          gotrue_meta_security: security,
+          code_challenge: null,
+          code_challenge_method: null
+        });
       });
     }).then(keep);
   }
@@ -246,7 +266,7 @@
   // first time a form needs them. Without them nothing is sent.
   function rules() {
     var R = window.HalalTableTextRules;
-    if (R && typeof R.assertClean === 'function') return Promise.resolve(R);
+    if (R && typeof R.assertCleanPost === 'function') return Promise.resolve(R);
     if (rulesLoad) return rulesLoad;
     rulesLoad = new Promise(function (resolve, reject) {
       var tag = document.createElement('script');
@@ -256,6 +276,7 @@
         tag.onload = tag.onerror = null;
         var loaded = window.HalalTableTextRules;
         if (ok && loaded && typeof loaded.assertClean === 'function' && typeof loaded.assertCleanName === 'function' &&
+            typeof loaded.assertCleanPost === 'function' &&
             typeof loaded.containsProfanity === 'function' && loaded.USERNAME_RE instanceof RegExp) {
           resolve(loaded);
           return;

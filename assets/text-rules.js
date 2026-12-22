@@ -50,9 +50,11 @@ var defs = {
  */
 var _a;
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ProfanityError = exports.KNOWN_PLACE_EXAMPLES = exports.ALLOWED_TERMS = void 0;
+exports.ContactDetailsError = exports.ReservedNameError = exports.ProfanityError = exports.KNOWN_PLACE_EXAMPLES = exports.ALLOWED_TERMS = void 0;
 exports.containsProfanity = containsProfanity;
 exports.assertClean = assertClean;
+exports.postProblem = postProblem;
+exports.assertCleanPost = assertCleanPost;
 exports.assertCleanAddress = assertCleanAddress;
 exports.containsProfanityInName = containsProfanityInName;
 exports.assertCleanName = assertCleanName;
@@ -567,6 +569,22 @@ class ProfanityError extends Error {
     }
 }
 exports.ProfanityError = ProfanityError;
+/** A name refused for reading as Halal Table's own (admin, halal_table), not for its language. */
+class ReservedNameError extends ProfanityError {
+    constructor(message = 'That name is reserved for Halal Table. Please choose another.') {
+        super(message);
+        this.name = 'ReservedNameError';
+    }
+}
+exports.ReservedNameError = ReservedNameError;
+/** A post refused for a phone number, an email address or a link in it, not for its language. */
+class ContactDetailsError extends ProfanityError {
+    constructor(message = 'Please leave out phone numbers, email addresses and web links.') {
+        super(message);
+        this.name = 'ContactDetailsError';
+    }
+}
+exports.ContactDetailsError = ContactDetailsError;
 function containsProfanity(text) {
     return (0, database_lists_1.onDatabaseWordList)(text) || refusedByMatcher(text);
 }
@@ -574,6 +592,26 @@ function containsProfanity(text) {
 function assertClean(text) {
     if (text && containsProfanity(text)) {
         throw new ProfanityError();
+    }
+}
+/**
+ * Why a review, a reply, a vote note or a photo caption would be refused, as
+ * the sentence to show, or null when it is fine. On top of assertClean these
+ * four may not carry contact details, a member's or anyone else's: the server
+ * holds or drops them (0045).
+ */
+function postProblem(text) {
+    if (!text)
+        return null;
+    if (containsProfanity(text))
+        return new ProfanityError().message;
+    return (0, database_lists_1.hasContactDetails)(text) ? new ContactDetailsError().message : null;
+}
+/** assertClean for a review, a reply, a vote note or a photo caption. Throws ProfanityError or ContactDetailsError. */
+function assertCleanPost(text) {
+    assertClean(text);
+    if (text && (0, database_lists_1.hasContactDetails)(text)) {
+        throw new ContactDetailsError();
     }
 }
 /**
@@ -593,18 +631,19 @@ function assertCleanAddress(...parts) {
  * containsProfanity for a username or display name: the text check, and the
  * database's own name check, which reads "_" and digits the way a person does
  * (sexy_ass, f_u_c_k, sh1t_head) where the text check sees one long word.
+ * A name that reads as Halal Table's own (0042) is refused here too.
  */
 function containsProfanityInName(name) {
     // Nothing this long can be a name (the table allows 24 and 60 characters and
     // refuses the rest itself), and the database's check stops here too.
     if (Array.from(name).length > database_lists_1.NAME_CHECK_LIMIT)
         return false;
-    return containsProfanity(name) || (0, database_lists_1.refusedAsName)(name);
+    return containsProfanity(name) || (0, database_lists_1.refusedAsName)(name) || (0, database_lists_1.reservedName)(name);
 }
 /** assertClean for a username or display name. Call this, not assertClean, wherever one is submitted. */
 function assertCleanName(name) {
     if (name && containsProfanityInName(name)) {
-        throw new ProfanityError();
+        throw (0, database_lists_1.reservedName)(name) ? new ReservedNameError() : new ProfanityError();
     }
 }
 /** Letters and digits kept, everything else read as a space: how 0025's owner_text_objectionable reads a second time. */
@@ -2772,7 +2811,8 @@ function skipNonAlphabeticTransformer() {
  * (a review left `pending`, a note removed, a sign-up given a generated
  * handle). Both are copied from supabase/migrations/0021_server_backstops.sql,
  * with three of the word rows as 0023_word_rows_and_username_case.sql replaced
- * them (hooker, cock and the f row), and must match the database exactly: the
+ * them (hooker, cock and the f row) and the disguises and contact details of
+ * 0045_hidden_words_and_suspensions.sql, and must match the database exactly: the
  * database suite compares them against the real thing (cases BS32 to BS34 in
  * supabase/tests/run.mjs) and fails when they drift. Change the migration,
  * change this file.
@@ -2793,9 +2833,12 @@ function skipNonAlphabeticTransformer() {
  * would otherwise only fail on a member's phone.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.NAME_CHECK_LIMIT = exports.DATABASE_WORDS = exports.DATABASE_WORD_ROWS = void 0;
+exports.NAME_CHECK_LIMIT = exports.LOOK_ALIKES_READ = exports.LOOK_ALIKES = exports.DATABASE_WORDS = exports.DATABASE_WORD_ROWS = void 0;
+exports.plainText = plainText;
 exports.onDatabaseWordList = onDatabaseWordList;
+exports.hasContactDetails = hasContactDetails;
 exports.refusedAsName = refusedAsName;
+exports.reservedName = reservedName;
 /**
  * The rows of `banned_words`, exactly as the migration seeds them. Each is a
  * piece of a Postgres regular expression.
@@ -2908,16 +2951,82 @@ exports.DATABASE_WORDS = /(?<![\p{L}\p{Nd}_])(?:(?:africoons?)|(?:anal)|(?:anus(
  */
 const FOLDS_TO_ASCII = /[\u017f\u212a]/g;
 /**
- * `contains_banned_word`: true when the text holds a word on the database's
- * list. Text with one of the two characters above is also tried with each
- * replaced by "#", which can only add a refusal (the table does not fold them,
- * and "#" is no street type or soup).
+ * `on_word_list`: true when the text, read as given, holds a word on the
+ * database's list. Text with one of the two characters above is also tried
+ * with each replaced by "#", which can only add a refusal (the table does not
+ * fold them, and "#" is no street type or soup).
  */
-function onDatabaseWordList(text) {
+function onWordList(text) {
     if (exports.DATABASE_WORDS.test(text))
         return true;
     const unfolded = text.replace(FOLDS_TO_ASCII, '#');
     return unfolded !== text && exports.DATABASE_WORDS.test(unfolded);
+}
+// The rest of `contains_banned_word`, and `contains_contact_details`, from
+// supabase/migrations/0045_hidden_words_and_suspensions.sql. The comments on
+// each step are there. Cases MT1 to MT4 (supabase/tests/moderation-tools.mjs)
+// fail when these and the functions disagree.
+/** Letters and digits drawn like plain ones: Cyrillic, Greek, small capitals, the digits of four scripts. */
+exports.LOOK_ALIKES = '\u0430\u0432\u0435\u0451\u043a\u043c\u043d\u043e\u0440\u0441\u0442\u0443\u0445\u0455' +
+    '\u0456\u0457\u0458\u0501\u04bb\u051b\u051d\u0475\u0410\u0412\u0415\u0401\u041a\u041c' +
+    '\u041d\u041e\u0420\u0421\u0422\u0423\u0425\u0405\u0406\u0407\u0408\u0500\u04ba\u051a' +
+    '\u051c\u0474\u03b1\u03b5\u03b7\u03b9\u03ba\u03bd\u03bf\u03c1\u03c4\u03c5\u03c7\u03b3' +
+    '\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a5\u03a7' +
+    '\u0251\u0131\u0261\u1d00\u0299\u1d04\u1d05\u1d07\ua730\u0262\u029c\u026a\u1d0a\u1d0b' +
+    '\u029f\u1d0d\u0274\u1d0f\u1d18\u0280\ua731\u1d1b\u1d1c\u1d20\u1d21\u028f\u1d22\u0660' +
+    '\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u06f0\u06f1\u06f2\u06f3\u06f4' +
+    '\u06f5\u06f6\u06f7\u06f8\u06f9\u0966\u0967\u0968\u0969\u096a\u096b\u096c\u096d\u096e' +
+    '\u096f\u09e6\u09e7\u09e8\u09e9\u09ea\u09eb\u09ec\u09ed\u09ee\u09ef';
+/** What each of them is read as, in the same order. */
+exports.LOOK_ALIKES_READ = 'abeekmhopctyxsiijdhqwvabeekmhopctyxsiijdhqwvaenikvoptuxyabez' +
+    'hikmnoptyxaigabcdefghijklmnoprstuvwyz01234567890123456789012' +
+    '34567890123456789';
+const PLAIN_LETTER = new Map(Array.from(exports.LOOK_ALIKES, (letter, i) => [letter, exports.LOOK_ALIKES_READ[i]]));
+/** Invisible characters, and accents that NFKC could not join to a letter. */
+const INVISIBLE = /[\u00AD\u0300-\u036F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u1AB0-\u1AFF\u1DC0-\u1DFF\u200B-\u200F\u202A-\u202E\u2060-\u206F\u20D0-\u20FF\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF9-\uFFFB\u{E0000}-\u{E0FFF}]/gu;
+/** `plain_text`: the text as a reader sees it, in lower case. */
+function plainText(text) {
+    const letters = text.normalize('NFKC').replace(INVISIBLE, '');
+    return asciiLower(Array.from(letters, (c) => { var _a; return (_a = PLAIN_LETTER.get(c)) !== null && _a !== void 0 ? _a : c; }).join(''));
+}
+// prettier-ignore
+const STRONGEST = /(?<![a-z0-9\u00C0-\u024F\u1E00-\u1EFF])[aiu]?(?:mother)?(?:fuck|bitch|faggot|pussy|asshole|bullshit|(?:nigg(?:er|a)s?|shit(?:s|ty|head|hole)?|cunts?|whores?|retard(?:s|ed)?|porn)(?![a-z0-9\u00C0-\u024F\u1E00-\u1EFF]))/u;
+// prettier-ignore
+const BROKEN = /(?<![a-z0-9\u00C0-\u024F\u1E00-\u1EFF])(?:f[-_ *~+|/]{0,2}[uv][-_ *~+|/]{0,2}c[-_ *~+|/]{0,2}k|f[*#@$%]{1,3}c?k|n[-_ *~+|/]{0,2}i[-_ *~+|/]{0,2}g[-_ *~+|/]{0,2}g[-_ *~+|/]{0,2}(?:er|a)s?(?![a-z0-9\u00C0-\u024F\u1E00-\u1EFF])|n[*#@$%]gg(?:er|a)|fa[-_ *~+|/]{1,2}ggot|bi[-_ *~+|/]{1,2}tch|b[*#@$%]tch|wh[*#@$%]re|(?:sh[-_ *~+|/]{1,2}it|sh[*#@$%]{1,2}t|s[*#@$%]{2}t|cu[-_ *~+|/]{1,2}nt|c[*#@$%]nt)(?![a-z0-9\u00C0-\u024F\u1E00-\u1EFF]))/u;
+// prettier-ignore
+const LONE_LETTER = /(?<![a-z0-9])([a-z])[\t\n\r -/:-`{-\u00BF\u2000-\u2BFF\u3000-\u303F\u{1F000}-\u{1FAFF}]{1,3}(?=[a-z](?![a-z0-9]))/gu;
+const LETTER_MARKS = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', $: 's', '@': 'a', '!': 'i' };
+/** `contains_banned_word`: true when the text holds a word on the database's list, as typed or in disguise. */
+function onDatabaseWordList(text) {
+    if (onWordList(text))
+        return true;
+    const plain = plainText(text);
+    if (plain !== asciiLower(text) && onWordList(plain))
+        return true;
+    if (BROKEN.test(plain))
+        return true;
+    const joined = plain.replace(LONE_LETTER, '$1');
+    if (joined !== plain && (onWordList(joined) || STRONGEST.test(joined)))
+        return true;
+    const read = joined.replace(/[01345$@!]/g, (mark) => LETTER_MARKS[mark]);
+    return read !== joined && STRONGEST.test(read);
+}
+// prettier-ignore
+const CONTACT_DETAILS = [
+    /(?<![0-9])(?:\+?1[-_ ()./\u2010-\u2015]{0,3})?\(?[2-9][0-9]{2}[-_ ()./\u2010-\u2015]{0,3}[2-9][0-9]{2}[-_ ()./\u2010-\u2015]{0,3}[0-9]{4}(?![0-9])/u,
+    /\+[-_ ()./\u2010-\u2015]{0,2}[0-9](?:[-_ ()./\u2010-\u2015]{0,3}[0-9]){7,14}(?![0-9])/u,
+    /(?<![0-9])[2-9](?:[-_ ()./\u2010-\u2015]{1,3}[0-9]){9}(?![0-9])/u,
+    /(?<![0-9])[0-9]{3}-[0-9]{2}-[0-9]{4}(?![0-9])/u,
+    /[a-z0-9._%+-]@[a-z0-9-]{1,63}\.[a-z]{2}/u,
+    /(?<![a-z0-9])(?:gmail|yahoo|hotmail|outlook|icloud|protonmail) ?[\[(]?(?:\.|dot)[\])]? ?com(?![a-z0-9])/u,
+    /https?:\/\/|(?<![a-z0-9])www\.[a-z0-9]/u,
+    /[a-z0-9-]\.(?:com|net|org|biz|xyz|ru)(?![a-z0-9-])/u,
+    /(?<![a-z0-9])(?:t\.me|wa\.me|fb\.me|bit\.ly|goo\.gl|linktr\.ee|youtu\.be)\/[a-z0-9@+]/u,
+];
+/** `contains_contact_details`: a phone number, an email address, a web link or a US social security number. */
+function hasContactDetails(text) {
+    const plain = plainText(text);
+    return CONTACT_DETAILS.some((pattern) => pattern.test(plain));
 }
 // name_is_objectionable, in its three parts. The comments on each are in the migration.
 const NAME_ANYWHERE = /f+u+c+k|(?<!s)c+u+n+t|(?<!s)n+i+g{2,}e+r|n+i+g{2,}a(?!rd)|b+i+t+c+h|whore|slut(?!sk)|pussy|dildo(?!r)|blowjob|handjob|hentai|masturbat|orgasm|bestiality|incest|vagina|bastard|bollock|ejacul|fellatio|felch|fisting|gangbang|deepthroat|doggystyle|buttplug|lubejob|africoon|arabush|boonga|chingchong|retard|spastic|dickhead|cocksuck|faggot|cumshot|jerkoff|porno|pornhub|pornstar|boobs|penis|(?<![a-z])piss|chink|towelhead|raghead|cameljockey/;
@@ -2958,6 +3067,35 @@ function refusedAsName(input) {
     }
     // Refused only as a whole part, read from the name as typed.
     return typed.split(/[^a-z]+/).some((part) => NAME_ALONE.has(part));
+}
+// name_is_reserved (supabase/migrations/0042_reserved_names.sql), in its three
+// parts. The comments on each are in the migration.
+const RESERVED_ANYWHERE = /h+a+[il]+a+[il]+t+a+b+[il]+e|(?<!un)off[il]c[il]a[il]|moderator|adm[il]n[il]strat|he[il]pdesk|customer(?:serv[il]ce|care|support)|hfsaa|ha[il]a[il]mon[il]tor/;
+const RESERVED_PART = /^(?:adm[il]ns?|mods?)$|^adm[il]n|(?<![amhsvwzr])adm[il]ns?$|^support(?!er|[il]ng|[il]ve)|supports?$|(?<!wag|fa[il]|b[il]cker|[il]ong|f[il]ag|broad|ha[il]f|p[il]ke|quarter|t[il]p|d[il])staffs?$/;
+const RESERVED_WHOLE = /^(?:the|our|app|s[il]te|web|ha[il]a[il]|food|rea[il]|user|member|account|super|sys|ma[il]n|head|ch[il]ef|teams?|mods?|adm[il]ns?|staff|support|he[il]p|system|secur[il]ty|moderat[il]on|ver[il]f[il]ed|cert[il]f[il]ed|founder|ceo|hq)*(?:teams?|mods?|adm[il]ns?|staff|support|he[il]p|system|secur[il]ty|moderat[il]on|ver[il]f[il]ed|cert[il]f[il]ed|founder|ceo|hq)(?:the|our|app|s[il]te|web|ha[il]a[il]|food|rea[il]|user|member|account|super|sys|ma[il]n|head|ch[il]ef|teams?|mods?|adm[il]ns?|staff|support|he[il]p|system|secur[il]ty|moderat[il]on|ver[il]f[il]ed|cert[il]f[il]ed|founder|ceo|hq)*$/;
+/** ASCII only, as lower() is under the function's "C" collation. */
+const asciiLower = (text) => text.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+const digitsAsLetters = (text) => text.replace(/[013457]/g, (digit) => LEET_DIGITS[digit]);
+/**
+ * `name_is_reserved`: true when a username or display name reads as Halal
+ * Table's own, its staff's or a certifier's. The database treats one as it
+ * treats an objectionable name (a sign-up gets a generated handle, a rename is
+ * refused), so the app asks first. Case ON8 (supabase/tests/official-names.mjs)
+ * fails when this and the function disagree.
+ */
+function reservedName(input) {
+    if (input === '' || Array.from(input).length > exports.NAME_CHECK_LIMIT)
+        return false;
+    // As typed, and with a break before each capital: ModSarah, HalalTeam.
+    return [input, input.replace(/([a-z0-9])([A-Z])/g, '$1 $2')].map(asciiLower).some((typed) => 
+    // Digits as separators (admin2026), as letters (adm1n), and as letters
+    // except at the end of a part (adm1n1).
+    [typed, digitsAsLetters(typed), digitsAsLetters(typed.replace(/[0-9]+(?![a-z0-9])/g, ''))].some((reading) => {
+        const letters = reading.replace(/[^a-z]+/g, '');
+        return (RESERVED_ANYWHERE.test(letters) ||
+            RESERVED_WHOLE.test(letters) ||
+            reading.split(/[^a-z]+/).some((part) => RESERVED_PART.test(part)));
+    }));
 }
 }],
 "src/lib/username.ts": [{"@/lib/profanity":"src/lib/profanity.ts"}, function (module, exports, require) {
@@ -3112,6 +3250,7 @@ function load(id) {
 window.HalalTableTextRules = {
   assertClean: load("src/lib/profanity.ts").assertClean,
   assertCleanName: load("src/lib/profanity.ts").assertCleanName,
+  assertCleanPost: load("src/lib/profanity.ts").assertCleanPost,
   containsProfanity: load("src/lib/profanity.ts").containsProfanity,
   containsProfanityInName: load("src/lib/profanity.ts").containsProfanityInName,
   ProfanityError: load("src/lib/profanity.ts").ProfanityError,

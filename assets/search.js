@@ -46,11 +46,19 @@
     }
     item.setAttribute('data-shown', row.halal_status);
   }
-  var COLUMNS = "id,halal_status,certification_body,certificate_url";
+  function call(name, body) {
+    if (!LIVE) return Promise.reject(new Error('no database'));
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 10000);
+    return fetch(LIVE.url + '/rest/v1/rpc/' + name, { method: 'POST', headers: { apikey: LIVE.key, Authorization: 'Bearer ' + LIVE.key, Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl ? ctrl.signal : undefined })
+      .then(function (res) { clearTimeout(timer); if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); },
+        function (e) { clearTimeout(timer); throw e; })
+      .then(function (answer) { if (!answer || !Array.isArray(answer.places)) throw new Error('not an answer'); return answer; });
+  }
+  function roughly(n) { return Math.round(n * 100) / 100; }
   var CATEGORY = {"restaurant":{"en":"Restaurant","plural":"Restaurants"},"cafe":{"en":"Café","plural":"Cafés"},"bakery":{"en":"Bakery","plural":"Bakeries"},"food_truck":{"en":"Food truck","plural":"Food trucks"},"butcher":{"en":"Halal butcher","plural":"Halal butchers"},"grocery":{"en":"Grocery","plural":"Groceries"},"caterer":{"en":"Caterer","plural":"Caterers"},"other":{"en":"Other","plural":"Other"}};
   var REGION_NAMES = {"AL":"Alabama","AK":"Alaska","AZ":"Arizona","AR":"Arkansas","CA":"California","CO":"Colorado","CT":"Connecticut","DE":"Delaware","DC":"Washington DC","FL":"Florida","GA":"Georgia","HI":"Hawaii","ID":"Idaho","IL":"Illinois","IN":"Indiana","IA":"Iowa","KS":"Kansas","KY":"Kentucky","LA":"Louisiana","ME":"Maine","MD":"Maryland","MA":"Massachusetts","MI":"Michigan","MN":"Minnesota","MS":"Mississippi","MO":"Missouri","MT":"Montana","NE":"Nebraska","NV":"Nevada","NH":"New Hampshire","NJ":"New Jersey","NM":"New Mexico","NY":"New York","NC":"North Carolina","ND":"North Dakota","OH":"Ohio","OK":"Oklahoma","OR":"Oregon","PA":"Pennsylvania","RI":"Rhode Island","SC":"South Carolina","SD":"South Dakota","TN":"Tennessee","TX":"Texas","UT":"Utah","VT":"Vermont","VA":"Virginia","WA":"Washington","WV":"West Virginia","WI":"Wisconsin","WY":"Wyoming"};
-  var FIELDS = ["id","name","category","cuisines","address_line1","city","region","postal_code","latitude","longitude"];
-  var PAGE = 50;
+  var MOST = 250;
   // The build's own functions, so a result reads as on its place page.
   function categoryLine(row) {
   const cat = (CATEGORY[row.category] ?? CATEGORY.other).en;
@@ -74,13 +82,7 @@
   var more = root.querySelector('[data-f="more"]');
   var near = root.querySelector('[data-f="near"]');
   var noteEl = root.querySelector('[data-f="note"]');
-  var said = '';
-  var labelsFailed = false;
-  // The note, and while the labels cannot load, a sentence that says so.
-  function note(text) {
-    said = text;
-    noteEl.textContent = text + (labelsFailed && !labels && results.length ? ' Labels could not load just now: each place’s page shows its label.' : '');
-  }
+  function note(text) { noteEl.textContent = text; }
 
   if (!RULES || !window.fetch || !String.prototype.normalize) {
     note('Search needs a newer browser. You can still browse every state and city below.');
@@ -89,58 +91,35 @@
 
   // Lower case, apostrophes straightened (the app's normalizeForSearch),
   // accents dropped, the punctuation the app's ilikeSearchPattern drops read
-  // as a space ("Brooklyn, NY"), and spaces collapsed.
+  // as a space ("Brooklyn, NY"), and spaces collapsed. web_search_fold() in the
+  // database does the same to what is stored.
   function fold(s) {
     return RULES.normalizeForSearch(String(s || '')).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[,()%*\\]/g, ' ').replace(/\s+/g, ' ').trim();
   }
 
-  var places = null;   // the index, once loaded
-  var labels = null;   // id → live row, once read
-  var labelRead = null;
-  var here = null;     // the visitor's position: in memory only, never sent
-  var results = [];
-  var shownCount = 0;
-  var query = '';
-
-  function loadIndex() {
-    if (places) return Promise.resolve(places);
-    return fetch(root.getAttribute('data-index'), { headers: { Accept: 'application/json' } })
-      .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
-      .then(function (data) {
-        var at = {};
-        FIELDS.forEach(function (f, i) { at[f] = i; });
-        places = (data && Array.isArray(data.places) ? data.places : []).map(function (a, i) {
-          var p = {};
-          FIELDS.forEach(function (f) { p[f] = a[at[f]]; });
-          p.order = i;
-          p.fname = fold(p.name);
-          var cat = CATEGORY[p.category] || CATEGORY.other;
-          var cuisines = (Array.isArray(p.cuisines) ? p.cuisines : []).map(function (c) { return String(c).replace(/_/g, ' '); });
-          var region = String(p.region || '').toUpperCase();
-          p.code = RULES.normalizeRegion(p.region);
-          p.hay = ' ' + fold([p.name, p.city, p.region, REGION_NAMES[region] || '', cuisines.join(' '), cat.en, cat.plural].join(' ')) + ' ';
-          return p;
-        });
-        return places;
-      });
+  // A word of three letters or more is found anywhere, a shorter one at the
+  // start of a word ("il" finds Illinois, not Grill).
+  function has(text, w) {
+    var hay = ' ' + fold(text) + ' ';
+    return w.length < 3 ? hay.indexOf(' ' + w) >= 0 : hay.indexOf(w) >= 0;
   }
-
-  // Every word must be found: a word of three letters or more anywhere, a
-  // shorter one at the start of a word ("il" finds Illinois, not Grill).
-  function has(hay, words) {
-    for (var i = 0; i < words.length; i++) {
-      var w = words[i];
-      if (w.length < 3 ? hay.indexOf(' ' + w) < 0 : hay.indexOf(w) < 0) return false;
-    }
-    return true;
+  // Each word with the kinds and states it names, whose words the database does not store.
+  function terms(words) {
+    return words.map(function (w) {
+      return {
+        w: w,
+        k: Object.keys(CATEGORY).filter(function (k) { return has(CATEGORY[k].en + ' ' + CATEGORY[k].plural, w); }),
+        r: Object.keys(REGION_NAMES).filter(function (c) { return has(REGION_NAMES[c], w); })
+      };
+    });
   }
 
   // The app also reads a state name, or NYC, as the state's code
   // (regionCodeForQuery): "pakistani new york" finds Pakistani places in NY,
   // and "Washington" still finds places in the town of that name.
   function parse(q) {
-    var phrase = fold(q);
-    var words = phrase ? phrase.split(' ') : [];
+    var phrase = fold(q).slice(0, 200).trim();
+    var words = phrase ? phrase.split(' ').slice(0, 12) : [];
     var region = null, rest = words;
     for (var n = Math.min(3, words.length); n >= 1 && !region; n--) {
       var tail = RULES.regionCodeForQuery(words.slice(words.length - n).join(' '));
@@ -150,17 +129,17 @@
     }
     return { phrase: phrase, words: words, region: region, rest: rest };
   }
-
-  // Name first, then everything else; A to Z within each (the index order).
-  // Never by label.
-  function rank(p, phrase) {
-    if (!phrase) return 0;
-    if (p.fname === phrase) return 0;
-    if (p.fname.indexOf(phrase) === 0) return 1;
-    if ((' ' + p.fname).indexOf(' ' + phrase) >= 0) return 2;
-    if (p.fname.indexOf(phrase) >= 0) return 3;
-    return 4;
+  function question(q) {
+    var body = { in_words: terms(q.words), in_phrase: q.phrase, in_offset: 0 };
+    if (q.region) { body.in_state = [q.region, String(REGION_NAMES[q.region] || q.region).toUpperCase()]; body.in_rest = terms(q.rest); }
+    return body;
   }
+
+  var here = null;     // the visitor's position: only its rounding is ever sent
+  var asked = null;    // the search on show, for Show more
+  var shownCount = 0;
+  var turn = 0;        // a slow answer to an older search is dropped
+  var query = '';
 
   function miles(a, b) {
     var r = Math.PI / 180, dLat = (b.latitude - a.lat) * r, dLng = (b.longitude - a.lng) * r;
@@ -168,36 +147,51 @@
     return 3958.8 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
   }
 
-  function search() {
-    var q = parse(query);
+  function clear() { list.textContent = ''; shownCount = 0; more.hidden = true; asked = null; }
+
+  function run() {
+    var q = parse(query), mine = ++turn, words = query.trim();
     if (!q.words.length && !here) {
-      results = [];
-      render();
+      clear();
       note('Type a name, a town, a state or a cuisine' + (near.hidden ? '.' : ', or use Near me.'));
       return;
     }
-    results = places.filter(function (p) {
-      if (!q.words.length) return true;
-      return has(p.hay, q.words) || (q.region !== null && p.code === q.region && has(p.hay, q.rest));
+    note('Searching…');
+    var body = question(q);
+    if (here) { body.in_lat = roughly(here.lat); body.in_lng = roughly(here.lng); }
+    call('web_search', body).then(function (answer) {
+      if (mine !== turn) return;
+      clear();
+      asked = body;
+      add(answer);
+      var n = answer.total;
+      var what = n === 1 ? '1 place' : n.toLocaleString('en-US') + ' places';
+      var first = n > MOST ? ' The first ' + MOST + ' are listed: add a word to narrow it down.' : '';
+      if (!n) {
+        note('No place matches “' + words + '”. Try a town, a state or a cuisine, or browse every state and city below.');
+      } else if (q.words.length) {
+        note(what + (n === 1 ? ' matches “' : ' match “') + words + '”' + (here ? ', nearest first.' : '.') + first);
+      } else {
+        note(what + ', nearest first.' + (n > MOST ? ' The nearest ' + MOST + ' are listed.' : ''));
+      }
+    }).catch(function () {
+      if (mine !== turn) return;
+      clear();
+      note('Search could not load just now. Try again, or browse every state and city below.');
     });
+  }
+
+  // One answer's places, after those already shown. Nearest first was worked
+  // out from a rounded position, so each 50 are put in order by the exact one.
+  function add(answer) {
+    var rows = answer.places.filter(function (p) { return p && PLACE_ID.test(p.id); });
     if (here) {
-      results.forEach(function (p) { p.dist = miles(here, p); });
-      results.sort(function (a, b) { return a.dist - b.dist || a.order - b.order; });
-    } else {
-      results.forEach(function (p) { p.rank = rank(p, q.phrase); });
-      results.sort(function (a, b) { return a.rank - b.rank || a.order - b.order; });
+      rows.forEach(function (p) { p.dist = miles(here, p); });
+      rows.sort(function (a, b) { return a.dist - b.dist; });
     }
-    render();
-    readLabels();
-    var n = results.length;
-    var what = n === 1 ? '1 place' : n.toLocaleString('en-US') + ' places';
-    if (!n) {
-      note('No place matches “' + query.trim() + '”. Try a town, a state or a cuisine, or browse every state and city below.');
-    } else if (q.words.length) {
-      note(what + ' match “' + query.trim() + '”' + (here ? ', nearest first.' : '.'));
-    } else {
-      note(what + ', nearest first.');
-    }
+    rows.forEach(function (p) { list.appendChild(item(p)); });
+    shownCount += answer.places.length;
+    more.hidden = !answer.places.length || shownCount >= Math.min(answer.total, MOST);
   }
 
   function item(p) {
@@ -210,64 +204,24 @@
     var addr = addressLine(p);
     if (addr) { var at = document.createElement('span'); at.className = 'area-addr'; at.textContent = addr; li.appendChild(at); }
     var slot = document.createElement('span'); slot.className = 'area-label'; slot.setAttribute('data-f', 'label'); li.appendChild(slot);
-    label(li);
+    show(li, p);
     return li;
   }
 
-  function label(li) {
-    if (!labels) return;
-    var row = labels[li.getAttribute('data-id')];
-    if (row) { show(li, row); return; }
-    show(li, null);
-    li.classList.add('area-gone');
-    li.querySelector('[data-f="label"]').textContent = 'No longer listed';
-  }
-
-  function render() {
-    list.textContent = '';
-    shownCount = 0;
-    showMore();
-  }
-
-  function showMore() {
-    var next = results.slice(shownCount, shownCount + PAGE);
-    next.forEach(function (p) { list.appendChild(item(p)); });
-    shownCount += next.length;
-    more.hidden = shownCount >= results.length;
-  }
-
-  // Every active place's label, in pages of 1,000, read when the page opens
-  // whatever is searched, so it says nothing about the search or the
-  // visitor. After a failure the next search tries again.
-  function readLabels() {
-    if (labels || labelRead || !LIVE) return;
-    var out = {};
-    function page(offset) {
-      return read('places?select=' + COLUMNS + '&state=eq.active&order=id.asc&limit=1000&offset=' + offset).then(function (rows) {
-        if (!Array.isArray(rows)) throw new Error('not a list');
-        rows.forEach(function (r) { if (r && PLACE_ID.test(r.id)) out[r.id] = r; });
-        return rows.length < 1000 || offset > 100000 ? out : page(offset + 1000);
-      });
-    }
-    labelRead = page(0).then(function (all) {
-      labels = all;
-      labelsFailed = false;
-      labelRead = null;
-      [].forEach.call(list.children, label);
-      note(said);
+  more.addEventListener('click', function () {
+    if (!asked) return;
+    var mine = turn, body = {};
+    Object.keys(asked).forEach(function (k) { body[k] = asked[k]; });
+    body.in_offset = shownCount;
+    more.disabled = true;
+    call('web_search', body).then(function (answer) {
+      more.disabled = false;
+      if (mine === turn) add(answer);
     }, function () {
-      labelsFailed = true;
-      labelRead = null;
-      note(said);
+      more.disabled = false;
+      if (mine === turn) note('The next places could not load just now. Press Show more to try again.');
     });
-  }
-
-  function run() {
-    note('Searching…');
-    loadIndex().then(search, function () {
-      note('Search could not load just now. Try again, or browse every state and city below.');
-    });
-  }
+  });
 
   // The query lives after the # (search/#q=…), which a browser never sends.
   // A search/?q=… address (a form sent without JavaScript) moves there.
@@ -291,7 +245,6 @@
     input.value = query;
     run();
   });
-  more.addEventListener('click', showMore);
 
   if (navigator.geolocation) {
     near.hidden = false;
@@ -315,7 +268,5 @@
   if (location.search) remember(start);
   input.value = start;
   query = start;
-  readLabels();
-  if (start.trim()) run();
-  else note('Type a name, a town, a state or a cuisine' + (near.hidden ? '.' : ', or use Near me.'));
+  run();
 })();
