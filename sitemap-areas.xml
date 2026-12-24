@@ -24,7 +24,6 @@
   <url><loc>https://halaltable.app/halal/ca/elk-grove/</loc></url>
   <url><loc>https://halaltable.app/halal/ca/elk-grove/mediterranean/</loc></url>
   <url><loc>https://halaltable.app/halal/ca/fountain-valley/</loc></url>
-  <url><loc>https://halaltable.app/halal/ca/fountain-valley/turkish/</loc></url>
   <url><loc>https://halaltable.app/halal/ca/fremont/</loc></url>
   <url><loc>https://halaltable.app/halal/ca/fremont/american/</loc></url>
   <url><loc>https://halaltable.app/halal/ca/fremont/indian/</loc></url>
@@ -42,8 +41,6 @@
   <url><loc>https://halaltable.app/halal/ca/irvine/persian/</loc></url>
   <url><loc>https://halaltable.app/halal/ca/lake-forest/</loc></url>
   <url><loc>https://halaltable.app/halal/ca/lake-forest/mediterranean/</loc></url>
-  <url><loc>https://halaltable.app/halal/ca/lakewood/</loc></url>
-  <url><loc>https://halaltable.app/halal/ca/lakewood/certified/</loc></url>
   <url><loc>https://halaltable.app/halal/ca/long-beach/</loc></url>
   <url><loc>https://halaltable.app/halal/ca/long-beach/american/</loc></url>
   <url><loc>https://halaltable.app/halal/ca/los-angeles/</loc></url>
@@ -129,9 +126,14 @@
   <url><loc>https://halaltable.app/halal/ca/west-covina/</loc></url>
   <url><loc>https://halaltable.app/halal/ca/west-sacramento/</loc></url>
   <url><loc>https://halaltable.app/halal/fl/</loc></url>
+  <url><loc>https://halaltable.app/halal/fl/fort-lauderdale/</loc></url>
   <url><loc>https://halaltable.app/halal/fl/jacksonville/</loc></url>
+  <url><loc>https://halaltable.app/halal/fl/jacksonville/american/</loc></url>
+  <url><loc>https://halaltable.app/halal/fl/jacksonville/indian/</loc></url>
+  <url><loc>https://halaltable.app/halal/fl/jacksonville/middle-eastern/</loc></url>
   <url><loc>https://halaltable.app/halal/fl/kissimmee/</loc></url>
   <url><loc>https://halaltable.app/halal/fl/miami/</loc></url>
+  <url><loc>https://halaltable.app/halal/fl/miami/mediterranean/</loc></url>
   <url><loc>https://halaltable.app/halal/fl/orlando/</loc></url>
   <url><loc>https://halaltable.app/halal/fl/orlando/american/</loc></url>
   <url><loc>https://halaltable.app/halal/fl/orlando/middle-eastern/</loc></url>
@@ -364,8 +366,15 @@
   <url><loc>https://halaltable.app/halal/va/richmond/</loc></url>
   <url><loc>https://halaltable.app/halal/va/richmond/certified/</loc></url>
   <url><loc>https://halaltable.app/halal/wa/</loc></url>
+  <url><loc>https://halaltable.app/halal/wa/bellevue/</loc></url>
   <url><loc>https://halaltable.app/halal/wa/kent/</loc></url>
+  <url><loc>https://halaltable.app/halal/wa/kirkland/</loc></url>
+  <url><loc>https://halaltable.app/halal/wa/redmond/</loc></url>
+  <url><loc>https://halaltable.app/halal/wa/renton/</loc></url>
   <url><loc>https://halaltable.app/halal/wa/seattle/</loc></url>
+  <url><loc>https://halaltable.app/halal/wa/seattle/american/</loc></url>
+  <url><loc>https://halaltable.app/halal/wa/seattle/mediterranean/</loc></url>
+  <url><loc>https://halaltable.app/halal/wa/seattle/middle-eastern/</loc></url>
   <url><loc>https://halaltable.app/halal/dc/</loc></url>
   <url><loc>https://halaltable.app/halal/dc/washington/</loc></url>
   <url><loc>https://halaltable.app/halal/dc/washington/american/</loc></url>
