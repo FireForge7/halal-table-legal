@@ -2,6 +2,17 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://halaltable.app/halal/</loc></url>
   <url><loc>https://halaltable.app/halal/az/</loc></url>
+  <url><loc>https://halaltable.app/halal/az/chandler/</loc></url>
+  <url><loc>https://halaltable.app/halal/az/mesa/</loc></url>
+  <url><loc>https://halaltable.app/halal/az/phoenix/</loc></url>
+  <url><loc>https://halaltable.app/halal/az/phoenix/american/</loc></url>
+  <url><loc>https://halaltable.app/halal/az/phoenix/mediterranean/</loc></url>
+  <url><loc>https://halaltable.app/halal/az/phoenix/middle-eastern/</loc></url>
+  <url><loc>https://halaltable.app/halal/az/scottsdale/</loc></url>
+  <url><loc>https://halaltable.app/halal/az/tempe/</loc></url>
+  <url><loc>https://halaltable.app/halal/az/tempe/american/</loc></url>
+  <url><loc>https://halaltable.app/halal/az/tempe/mediterranean/</loc></url>
+  <url><loc>https://halaltable.app/halal/az/tempe/middle-eastern/</loc></url>
   <url><loc>https://halaltable.app/halal/ca/</loc></url>
   <url><loc>https://halaltable.app/halal/ca/anaheim/</loc></url>
   <url><loc>https://halaltable.app/halal/ca/anaheim/american/</loc></url>
@@ -189,6 +200,12 @@
   <url><loc>https://halaltable.app/halal/il/villa-park/</loc></url>
   <url><loc>https://halaltable.app/halal/il/villa-park/certified/</loc></url>
   <url><loc>https://halaltable.app/halal/md/</loc></url>
+  <url><loc>https://halaltable.app/halal/md/baltimore/</loc></url>
+  <url><loc>https://halaltable.app/halal/md/catonsville/</loc></url>
+  <url><loc>https://halaltable.app/halal/md/catonsville/certified/</loc></url>
+  <url><loc>https://halaltable.app/halal/md/columbia/</loc></url>
+  <url><loc>https://halaltable.app/halal/md/ellicott-city/</loc></url>
+  <url><loc>https://halaltable.app/halal/md/ellicott-city/certified/</loc></url>
   <url><loc>https://halaltable.app/halal/md/gaithersburg/</loc></url>
   <url><loc>https://halaltable.app/halal/md/rockville/</loc></url>
   <url><loc>https://halaltable.app/halal/md/silver-spring/</loc></url>
@@ -197,6 +214,7 @@
   <url><loc>https://halaltable.app/halal/ma/boston/american/</loc></url>
   <url><loc>https://halaltable.app/halal/ma/boston/chicken/</loc></url>
   <url><loc>https://halaltable.app/halal/ma/boston/middle-eastern/</loc></url>
+  <url><loc>https://halaltable.app/halal/ma/burlington/</loc></url>
   <url><loc>https://halaltable.app/halal/mi/</loc></url>
   <url><loc>https://halaltable.app/halal/mi/ann-arbor/</loc></url>
   <url><loc>https://halaltable.app/halal/mi/ann-arbor/middle-eastern/</loc></url>
@@ -227,14 +245,32 @@
   <url><loc>https://halaltable.app/halal/mi/ypsilanti/</loc></url>
   <url><loc>https://halaltable.app/halal/mn/</loc></url>
   <url><loc>https://halaltable.app/halal/mn/minneapolis/</loc></url>
+  <url><loc>https://halaltable.app/halal/mn/st-paul/</loc></url>
   <url><loc>https://halaltable.app/halal/nj/</loc></url>
+  <url><loc>https://halaltable.app/halal/nj/atlantic-city/</loc></url>
+  <url><loc>https://halaltable.app/halal/nj/clifton/</loc></url>
+  <url><loc>https://halaltable.app/halal/nj/clifton/american/</loc></url>
   <url><loc>https://halaltable.app/halal/nj/edison/</loc></url>
+  <url><loc>https://halaltable.app/halal/nj/edison/certified/</loc></url>
   <url><loc>https://halaltable.app/halal/nj/elizabeth/</loc></url>
   <url><loc>https://halaltable.app/halal/nj/elizabeth/american/</loc></url>
+  <url><loc>https://halaltable.app/halal/nj/hackensack/</loc></url>
+  <url><loc>https://halaltable.app/halal/nj/hoboken/</loc></url>
   <url><loc>https://halaltable.app/halal/nj/jersey-city/</loc></url>
   <url><loc>https://halaltable.app/halal/nj/jersey-city/certified/</loc></url>
+  <url><loc>https://halaltable.app/halal/nj/new-brunswick/</loc></url>
   <url><loc>https://halaltable.app/halal/nj/newark/</loc></url>
+  <url><loc>https://halaltable.app/halal/nj/north-brunswick/</loc></url>
+  <url><loc>https://halaltable.app/halal/nj/old-bridge/</loc></url>
+  <url><loc>https://halaltable.app/halal/nj/parlin/</loc></url>
   <url><loc>https://halaltable.app/halal/nj/paterson/</loc></url>
+  <url><loc>https://halaltable.app/halal/nj/paterson/american/</loc></url>
+  <url><loc>https://halaltable.app/halal/nj/paterson/middle-eastern/</loc></url>
+  <url><loc>https://halaltable.app/halal/nj/paterson/certified/</loc></url>
+  <url><loc>https://halaltable.app/halal/nj/piscataway/</loc></url>
+  <url><loc>https://halaltable.app/halal/nj/somerset/</loc></url>
+  <url><loc>https://halaltable.app/halal/nj/union/</loc></url>
+  <url><loc>https://halaltable.app/halal/nj/union/american/</loc></url>
   <url><loc>https://halaltable.app/halal/nj/voorhees/</loc></url>
   <url><loc>https://halaltable.app/halal/ny/</loc></url>
   <url><loc>https://halaltable.app/halal/ny/albany/</loc></url>
@@ -302,11 +338,30 @@
   <url><loc>https://halaltable.app/halal/ny/syracuse/</loc></url>
   <url><loc>https://halaltable.app/halal/ny/syracuse/middle-eastern/</loc></url>
   <url><loc>https://halaltable.app/halal/ny/utica/</loc></url>
+  <url><loc>https://halaltable.app/halal/ny/woodside/</loc></url>
   <url><loc>https://halaltable.app/halal/ny/yonkers/</loc></url>
   <url><loc>https://halaltable.app/halal/nc/</loc></url>
+  <url><loc>https://halaltable.app/halal/nc/cary/</loc></url>
+  <url><loc>https://halaltable.app/halal/nc/charlotte/</loc></url>
+  <url><loc>https://halaltable.app/halal/nc/charlotte/american/</loc></url>
+  <url><loc>https://halaltable.app/halal/nc/charlotte/fried-chicken/</loc></url>
+  <url><loc>https://halaltable.app/halal/nc/charlotte/mediterranean/</loc></url>
+  <url><loc>https://halaltable.app/halal/nc/charlotte/middle-eastern/</loc></url>
+  <url><loc>https://halaltable.app/halal/nc/durham/</loc></url>
+  <url><loc>https://halaltable.app/halal/nc/durham/mediterranean/</loc></url>
+  <url><loc>https://halaltable.app/halal/nc/high-point/</loc></url>
+  <url><loc>https://halaltable.app/halal/nc/morrisville/</loc></url>
+  <url><loc>https://halaltable.app/halal/nc/morrisville/indian/</loc></url>
+  <url><loc>https://halaltable.app/halal/nc/raleigh/</loc></url>
+  <url><loc>https://halaltable.app/halal/nc/raleigh/american/</loc></url>
   <url><loc>https://halaltable.app/halal/oh/</loc></url>
   <url><loc>https://halaltable.app/halal/oh/cincinnati/</loc></url>
+  <url><loc>https://halaltable.app/halal/oh/cleveland/</loc></url>
   <url><loc>https://halaltable.app/halal/oh/columbus/</loc></url>
+  <url><loc>https://halaltable.app/halal/oh/columbus/american/</loc></url>
+  <url><loc>https://halaltable.app/halal/oh/columbus/mediterranean/</loc></url>
+  <url><loc>https://halaltable.app/halal/oh/columbus/middle-eastern/</loc></url>
+  <url><loc>https://halaltable.app/halal/oh/dublin/</loc></url>
   <url><loc>https://halaltable.app/halal/pa/</loc></url>
   <url><loc>https://halaltable.app/halal/pa/philadelphia/</loc></url>
   <url><loc>https://halaltable.app/halal/pa/philadelphia/american/</loc></url>
@@ -363,7 +418,11 @@
   <url><loc>https://halaltable.app/halal/va/fairfax/</loc></url>
   <url><loc>https://halaltable.app/halal/va/fairfax/american/</loc></url>
   <url><loc>https://halaltable.app/halal/va/falls-church/</loc></url>
+  <url><loc>https://halaltable.app/halal/va/glen-allen/</loc></url>
+  <url><loc>https://halaltable.app/halal/va/glen-allen/certified/</loc></url>
   <url><loc>https://halaltable.app/halal/va/richmond/</loc></url>
+  <url><loc>https://halaltable.app/halal/va/richmond/american/</loc></url>
+  <url><loc>https://halaltable.app/halal/va/richmond/middle-eastern/</loc></url>
   <url><loc>https://halaltable.app/halal/va/richmond/certified/</loc></url>
   <url><loc>https://halaltable.app/halal/wa/</loc></url>
   <url><loc>https://halaltable.app/halal/wa/bellevue/</loc></url>
